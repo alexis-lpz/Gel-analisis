@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GelWarp Analyzer - PAGE Gel Analysis Tool</title>
+  <link rel="stylesheet" href="styles.css">
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- UTIF.js for local browser TIFF parsing -->
+  <script src="https://cdn.jsdelivr.net/npm/utif@3.1.0/UTIF.min.js"></script>
+</head>
+<body>
+
+  <!-- App Header -->
+  <header class="app-header">
+    <div class="brand">
+      <div class="brand-icon">
+        <svg class="brand-logo-svg" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <rect x="5" y="2" width="2" height="20" rx="1"/>
+          <rect x="11" y="2" width="2" height="20" rx="1"/>
+          <rect x="17" y="2" width="2" height="20" rx="1"/>
+          <line x1="5" y1="6" x2="7" y2="6" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+          <line x1="11" y1="8" x2="13" y2="8" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+          <line x1="17" y1="12" x2="19" y2="12" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+          <line x1="5" y1="15" x2="7" y2="15" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+          <line x1="11" y1="14" x2="13" y2="14" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div>
+        <h1>GelWarp</h1>
+        <span>PAGE ANALYZER</span>
+      </div>
+    </div>
+
+    <!-- Top View Tabs (Fichas Superior) -->
+    <nav class="top-tabs" id="main-view-tabs">
+      <button class="top-tab-btn active" id="tab-btn-visualizer" data-view="visualizer">
+        <i data-lucide="image"></i> Visualizador
+      </button>
+      <button class="top-tab-btn" id="tab-btn-profile" data-view="profile">
+        <i data-lucide="activity"></i> Perfil Densitométrico
+      </button>
+      <button class="top-tab-btn" id="tab-btn-curve" data-view="curve">
+        <i data-lucide="trending-up"></i> Curva de Calibración
+      </button>
+      <button class="top-tab-btn" id="tab-btn-results-table" data-view="results">
+        <i data-lucide="list-collapse"></i> Tabla de Resultados
+      </button>
+    </nav>
+
+    <!-- Global Actions -->
+    <div style="display: flex; gap: 0.5rem;">
+      <button class="btn btn-secondary" id="btn-global-center" title="Ajustar y Centrar Gel">
+        <i data-lucide="expand"></i> Centrar Gel
+      </button>
+      <button class="btn btn-secondary" id="help-btn">
+        <i data-lucide="help-circle"></i> Ayuda
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <div class="app-container">
+
+    <!-- Left Sidebar: Unified Controls -->
+    <aside class="panel left-panel">
+      <div class="panel-header">
+        <h2 id="left-panel-title"><i data-lucide="sliders"></i> Herramientas de Gel</h2>
+      </div>
+      
+      <div class="panel-content">
+        
+        <!-- DASHBOARD MAIN MENU -->
+        <div class="sidebar-menu-grid" id="sidebar-main-menu">
+          <button class="menu-tile-btn" id="menu-btn-layers">
+            <i data-lucide="image-plus"></i>
+            <span>1. Capas y Tinciones</span>
+          </button>
+          <button class="menu-tile-btn" id="menu-btn-filters" disabled>
+            <i data-lucide="sliders-horizontal"></i>
+            <span>2. Filtros Visuales</span>
+          </button>
+          <button class="menu-tile-btn" id="menu-btn-grid">
+            <i data-lucide="grid"></i>
+            <span>3. Trazado de Rejilla</span>
+          </button>
+          <button class="menu-tile-btn" id="menu-btn-calibration">
+            <i data-lucide="trending-up"></i>
+            <span>4. Marcador y Regresión</span>
+          </button>
+          <button class="menu-tile-btn" id="menu-btn-reports">
+            <i data-lucide="file-output"></i>
+            <span>5. Datos y Reportes</span>
+          </button>
+        </div>
+        
+        <!-- CARD 1: CARGAR CAPAS -->
+        <div class="card collapsible-card" id="card-layers">
+          <div class="card-header-back">
+            <button class="btn-back-to-menu" data-target="card-layers"><i data-lucide="arrow-left"></i> Volver</button>
+            <span class="card-title-text"><i data-lucide="image-plus"></i> Capas de Gel</span>
+          </div>
+          <div class="card-body">
+            <!-- File uploader -->
+            <div class="upload-zone" id="drop-zone" style="margin-bottom: 0.75rem;">
+              <i data-lucide="upload-cloud" style="width: 28px; height: 28px; color: var(--accent-cyan);"></i>
+              <strong>Sube tus geles (TIFF, PNG, JPG)</strong>
+              <span>¡Soporta TIFF de 8/16 bits localmente!</span>
+              <input type="file" id="file-input" multiple accept=".tif,.tiff,.png,.jpg,.jpeg,image/tiff,image/png,image/jpeg" style="display: none;">
+              <button class="btn btn-secondary" id="browse-btn" style="padding: 0.4rem 0.75rem; font-size: 0.75rem; margin-top: 0.25rem;">Explorar archivos</button>
+            </div>
+
+            <!-- Layer List -->
+            <div class="layer-list" id="stains-layer-list">
+              <p style="text-align: center; color: var(--text-muted); font-size: 0.72rem; padding: 0.5rem 0;">
+                No hay imágenes cargadas.
+              </p>
+            </div>
+            <div style="display: flex; justify-content: space-between; font-size: 0.65rem; color: var(--text-muted); padding-top: 0.4rem;" id="layer-count-wrapper">
+              <span>Capas activas:</span>
+              <span style="font-weight: 600; color: var(--accent-cyan);" id="layer-count">0 Capas</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- CARD 2: FILTROS DE CAPA (Enabled upon selection) -->
+        <div class="card collapsible-card" id="adjustments-card" style="opacity: 0.5; pointer-events: none;">
+          <div class="card-header-back">
+            <button class="btn-back-to-menu" data-target="adjustments-card"><i data-lucide="arrow-left"></i> Volver</button>
+            <span class="card-title-text"><i data-lucide="sliders-horizontal"></i> Filtros de Imagen</span>
+          </div>
+          <div class="card-body" style="display: flex; flex-direction: column; gap: 0.6rem; padding-top: 0.5rem;">
+            <div class="control-group">
+              <label>Brillo <span class="val-display" id="val-brightness">0%</span></label>
+              <input type="range" class="slider-input img-filter" id="filter-brightness" min="-100" max="100" value="0">
+            </div>
+            
+            <div class="control-group">
+              <label>Contraste <span class="val-display" id="val-contrast">0%</span></label>
+              <input type="range" class="slider-input img-filter" id="filter-contrast" min="-100" max="100" value="0">
+            </div>
+
+            <div style="display: flex; align-items: center; gap: 0.5rem; margin-top: 0.25rem;">
+              <input type="checkbox" id="filter-invert" class="img-filter" style="accent-color: var(--accent-cyan); cursor: pointer;">
+              <label for="filter-invert" style="font-size: 0.72rem; color: var(--text-secondary); cursor: pointer; user-select: none;">
+                Invertir color (Negativo)
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- CARD 3: CONFIGURACIÓN DE REJILLA -->
+        <div class="card collapsible-card" id="card-grid">
+          <div class="card-header-back">
+            <button class="btn-back-to-menu" data-target="card-grid"><i data-lucide="arrow-left"></i> Volver</button>
+            <span class="card-title-text"><i data-lucide="grid"></i> Trazado de Rejilla</span>
+          </div>
+          <div class="card-body" style="display: flex; flex-direction: column; gap: 0.6rem; padding-top: 0.5rem;">
+            <!-- Trigger Modal Button -->
+            <button class="btn btn-primary" id="btn-open-grid-modal" style="width: 100%; height: 34px; font-size: 0.75rem;">
+              <i data-lucide="settings"></i> Configurar Rejilla...
+            </button>
+
+            <div style="display: flex; gap: 0.4rem; margin-top: 0.25rem;">
+              <button class="btn btn-secondary" style="flex: 1; font-size: 0.7rem; padding: 0.4rem;" id="btn-grid-align">
+                <i data-lucide="align-justify"></i> Auto-Alinear
+              </button>
+              <button class="btn btn-secondary" style="flex: 1; font-size: 0.7rem; padding: 0.4rem;" id="btn-grid-reset">
+                <i data-lucide="rotate-ccw"></i> Reiniciar
+              </button>
+            </div>
+
+            <div class="control-group" style="margin-top: 0.4rem;">
+              <label>Ancho de Carril <span class="val-display" id="val-lane-width">30px</span></label>
+              <input type="range" class="slider-input" id="slider-lane-width" min="5" max="80" value="30">
+            </div>
+
+            <div style="border-top: 1px solid rgba(255, 255, 255, 0.05); padding-top: 0.5rem; margin-top: 0.25rem;">
+              <label style="font-size: 0.7rem; color: var(--text-secondary); display: block; margin-bottom: 0.3rem; font-weight: 600;">Carriles del Gel:</label>
+              <div class="lane-list" id="grid-lanes-list" style="max-height: 400px;">
+                <p style="color: var(--text-muted); font-size: 0.7rem; text-align: center; padding: 0.5rem 0;">No hay rejilla generada.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- CARD 4: CALIBRACIÓN Y MARCADORES -->
+        <div class="card collapsible-card" id="card-calibration">
+          <div class="card-header-back">
+            <button class="btn-back-to-menu" data-target="card-calibration"><i data-lucide="arrow-left"></i> Volver</button>
+            <span class="card-title-text"><i data-lucide="trending-up"></i> Marcador y Regresión</span>
+          </div>
+          <div class="card-body" style="display: flex; flex-direction: column; gap: 0.6rem; padding-top: 0.5rem;">
+            <div class="control-group">
+              <label>Patrón estándar (Ladder)</label>
+              <select class="select-input" id="ladder-select" style="font-size: 0.75rem; padding: 0.35rem 0.5rem;">
+                <!-- Populated dynamically -->
+              </select>
+            </div>
+            
+            <!-- Custom Ladder Direct Input (Always Visible) -->
+            <div id="custom-ladder-container" style="display: flex; flex-direction: column; gap: 0.25rem; margin-top: 0.4rem; padding: 0.5rem; background: rgba(0,0,0,0.2); border-radius: 6px;">
+              <label style="font-size: 0.68rem; color: var(--text-secondary);">Nombre del Marcador Personalizado:</label>
+              <input type="text" class="text-input" id="custom-ladder-name" placeholder="Ej. Marcador" style="font-size: 0.72rem; padding: 0.35rem;">
+              <label style="font-size: 0.68rem; color: var(--text-secondary); margin-top: 0.25rem;">Pesos en kDa (separados por comas):</label>
+              <textarea class="text-input" id="custom-ladder-textarea" style="width: 100%; font-size: 0.72rem; padding: 0.35rem; height: 50px; resize: vertical; font-family: monospace; border-color: rgba(255,255,255,0.15);" placeholder="250, 150, 100, 75, 50, 25"></textarea>
+              <button class="btn btn-secondary" id="btn-save-custom-ladder" style="margin-top: 0.2rem; font-size: 0.7rem; padding: 0.3rem;"><i data-lucide="save"></i> Guardar Marcador</button>
+            </div>
+            
+            <div id="ladder-values-container" class="ladder-section">
+              <div class="ladder-table-wrapper" style="max-height: 400px;">
+                <table class="ladder-table">
+                  <thead>
+                    <tr>
+                      <th>Banda</th>
+                      <th>Peso (kDa)</th>
+                      <th>Estado</th>
+                    </tr>
+                  </thead>
+                  <tbody id="ladder-table-body">
+                    <!-- Populated dynamically -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="control-group" style="margin-top: 0.25rem;">
+              <label>Algoritmo de Regresión</label>
+              <select class="select-input" id="regression-type-select" style="font-size: 0.75rem; padding: 0.35rem 0.5rem;">
+                <option value="linear" selected>Regresión Lineal Log10</option>
+                <option value="spline">Splines Cúbicos Naturales</option>
+              </select>
+            </div>
+
+            <div style="display: flex; flex-direction: column; gap: 0.3rem; margin-top: 0.25rem; border-top: 1px solid rgba(255, 255, 255, 0.05); padding-top: 0.5rem;">
+              <label style="font-size: 0.72rem; color: var(--text-secondary); cursor: pointer; display: flex; align-items: center; gap: 0.4rem;">
+                <input type="checkbox" id="check-rescue-anchor" style="accent-color: var(--accent-cyan); cursor: pointer;"> Activar Ancla de Rescate
+              </label>
+              <div id="rescue-anchor-group" style="display: none; flex-direction: column; gap: 0.3rem; padding-left: 1.1rem; margin-top: 0.15rem;">
+                <label style="font-size: 0.65rem;">Peso MW de ancla (kDa):</label>
+                <input type="number" class="text-input" id="input-rescue-anchor-mw" value="50" style="padding: 0.2rem; font-size: 0.7rem; height: 26px;">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- CARD 5: REPORTES Y EXPORTACIÓN -->
+        <div class="card collapsible-card" id="card-reports">
+          <div class="card-header-back">
+            <button class="btn-back-to-menu" data-target="card-reports"><i data-lucide="arrow-left"></i> Volver</button>
+            <span class="card-title-text"><i data-lucide="file-output"></i> Datos y Reportes</span>
+          </div>
+          <div class="card-body" style="display: flex; flex-direction: column; gap: 0.5rem; padding-top: 0.5rem;">
+            <button class="btn btn-primary" id="btn-export-csv" style="width: 100%; font-size: 0.75rem; height: 32px;">
+              <i data-lucide="download"></i> Descargar Datos (CSV)
+            </button>
+            <button class="btn btn-secondary" id="btn-generate-report" style="width: 100%; font-size: 0.75rem; height: 32px;">
+              <i data-lucide="printer"></i> Generar Reporte A4
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </aside>
+
+    <!-- Central Workspace: Tabbed Viewports -->
+    <main class="workspace">
+      
+      <!-- VIEW 1: VISUALIZADOR DE GEL (Canvas + Toolbar) -->
+      <div class="workspace-view active" id="view-visualizer">
+        
+        <!-- Premium Fixed Tactile Toolbar -->
+        <div class="editor-toolbar">
+          <div class="toolbar-group">
+            <span class="toolbar-label">Herramientas:</span>
+            <button class="t-btn active" id="tool-pan" title="Mano (Desplazar / Zoom)">
+              <i data-lucide="hand"></i> Mano / Zoom
+            </button>
+            <button class="t-btn" id="tool-select" title="Ajustar Rejilla (Arrastrar nodos de carriles)">
+              <i data-lucide="grid"></i> Ajustar Rejilla
+            </button>
+            <button class="t-btn" id="tool-add-band" title="Añadir Banda (Haz clic en un carril)">
+              <i data-lucide="plus-circle"></i> Añadir Banda
+            </button>
+            <button class="t-btn" id="tool-delete-band" title="Borrar Banda (Haz clic en la banda)">
+              <i data-lucide="eraser"></i> Borrar Banda
+            </button>
+          </div>
+          <div class="toolbar-divider"></div>
+          <div class="toolbar-group">
+            <span class="toolbar-label">Visualización:</span>
+            <button class="t-btn" id="btn-zoom-fit-center" title="Centrar y Ajustar Gel">
+              <i data-lucide="focus"></i> Centrar Gel
+            </button>
+            <button class="t-btn" id="btn-zoom-in" title="Acercar">
+              <i data-lucide="zoom-in"></i>
+            </button>
+            <button class="t-btn" id="btn-zoom-out" title="Alejar">
+              <i data-lucide="zoom-out"></i>
+            </button>
+          </div>
+          <div class="toolbar-divider" style="margin-left: auto;"></div>
+          <span id="canvas-coords" style="font-size: 0.68rem; color: var(--text-muted); padding-right: 0.5rem; font-family: monospace; white-space: nowrap;">X: 0, Y: 0</span>
+        </div>
+
+        <!-- Viewport container -->
+        <div class="viewport-container" id="canvas-viewport">
+          <canvas id="editor-canvas"></canvas>
+        </div>
+      </div>
+
+      <!-- VIEW 2: PERFIL DENSITOMÉTRICO -->
+      <div class="workspace-view" id="view-profile">
+        <div class="view-header">
+          <div style="flex: 1;">
+            <h3 id="densitometry-lane-label"><i data-lucide="activity"></i> Perfil Densitométrico: Carril 1</h3>
+            <span class="view-subtitle">Absorbancia óptica y picos de bandas a lo largo de la sonrisa de la rejilla.</span>
+          </div>
+          <!-- Lane Navigator -->
+          <div style="display: flex; align-items: center; gap: 0.4rem; background: rgba(255,255,255,0.05); padding: 0.4rem 0.75rem; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1);">
+            <button class="btn btn-secondary" id="btn-prev-lane" title="Carril anterior" style="padding: 0.3rem 0.6rem; font-size: 0.75rem; min-width: 32px;"><i data-lucide="chevron-left"></i></button>
+            <span id="lane-nav-label" style="font-size: 0.78rem; color: var(--text-secondary); min-width: 70px; text-align: center;">Carril 1</span>
+            <button class="btn btn-secondary" id="btn-next-lane" title="Carril siguiente" style="padding: 0.3rem 0.6rem; font-size: 0.75rem; min-width: 32px;"><i data-lucide="chevron-right"></i></button>
+          </div>
+          <!-- Auto-detect controls -->
+          <div style="display: flex; align-items: center; gap: 0.8rem; background: rgba(255,255,255,0.05); padding: 0.5rem 1rem; border-radius: 8px; backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.1);">
+            <div style="display: flex; flex-direction: column; align-items: center;">
+              <label style="font-size: 0.65rem; color: var(--text-muted); margin-bottom: 2px;">Sensibilidad</label>
+              <input type="range" id="slider-detect-sensitivity" class="slider-input" min="1" max="100" value="50" style="width: 80px;">
+            </div>
+            <button class="btn btn-primary" id="btn-auto-detect" style="font-size: 0.75rem; padding: 0.4rem 0.8rem;"><i data-lucide="scan"></i> Detectar Bandas</button>
+          </div>
+        </div>
+        <div class="view-body-chart">
+          <div class="densitometry-chart-wrapper" style="width: 100%; height: 100%; min-height: 380px;">
+            <canvas id="densitometry-canvas" class="densitometry-chart-canvas"></canvas>
+          </div>
+        </div>
+        <div class="view-footer-info">
+          <i data-lucide="info" style="color: var(--accent-cyan); width: 14px; height: 14px; flex-shrink: 0; margin-top: 2px;"></i>
+          <p>
+            Este gráfico de un canal de densitometría representa la intensidad de absorbancia inversa de los píxeles (255 - intensidad) promediada horizontalmente a lo largo del grosor del carril. Los picos del gráfico coinciden con la ubicación real de las bandas de proteínas. Si seleccionas la herramienta **Añadir Banda** en el Visualizador, podrás hacer clic directamente sobre el gel para marcar bandas exactas en estas posiciones elevadas.
+          </p>
+        </div>
+      </div>
+
+      <!-- VIEW 3: CURVA DE CALIBRACIÓN -->
+      <div class="workspace-view" id="view-curve">
+        <div class="view-header">
+          <div>
+            <h3><i data-lucide="trending-up"></i> Curva de Calibración de Peso Molecular</h3>
+            <span class="view-subtitle">Correlación empírica entre Movilidad Relativa ($Rf$) y el Log10 del Peso Molecular ($MW$).</span>
+          </div>
+          <div class="chart-stats-summary-header">
+            <span id="chart-stat-model">Modelo: --</span>
+            <span id="chart-stat-r2">R²: --</span>
+          </div>
+        </div>
+        <div class="view-body-chart">
+          <div style="width: 100%; height: 100%; min-height: 380px; background: #020408; border-radius: 10px; border: 1px solid var(--border-color); padding: 1.5rem; display: flex; justify-content: center; align-items: center;">
+            <svg class="svg-chart" id="calibration-svg" viewBox="0 0 300 200" style="width: 90%; height: 90%; max-width: 700px; max-height: 450px;">
+              <text x="150" y="100" fill="var(--text-muted)" font-size="9" text-anchor="middle" id="chart-fallback-text">
+                Faltan bandas de patrón marcadas (Mín. 2 en el carril patrón)
+              </text>
+            </svg>
+          </div>
+        </div>
+        <div class="view-footer-info">
+          <i data-lucide="info" style="color: var(--accent-cyan); width: 14px; height: 14px; flex-shrink: 0; margin-top: 2px;"></i>
+          <p>
+            Grafica el logaritmo base 10 del Peso Molecular en función del coeficiente de movilidad relativa $Rf$ (calculado a lo largo de la trayectoria curvada Bezier real). Las esferas azules representan las bandas del marcador estándar (MPM). El trazado continuo muestra la regresión interpoladora y las esferas rojas ilustran tus bandas de muestra interpoladas de forma instantánea.
+          </p>
+        </div>
+      </div>
+
+      <!-- VIEW 4: TABLA DE RESULTADOS -->
+      <div class="workspace-view" id="view-results">
+        <div class="view-header">
+          <div>
+            <h3><i data-lucide="list-collapse"></i> Resultados de Pesos Moleculares Estimados</h3>
+            <span class="view-subtitle">Reporte numérico e interpolación matemática de todas las bandas detectadas en los carriles de muestras.</span>
+          </div>
+          <span class="results-badge" id="results-count">0 bandas estimadas</span>
+        </div>
+        <div class="view-body-table">
+          <div class="band-table-wrapper" style="flex: 1; width: 100%; max-height: 480px; overflow-y: auto;">
+            <table class="band-table">
+              <thead>
+                <tr>
+                  <th>Carril</th>
+                  <th>Banda</th>
+                  <th>Movilidad Relativa (Rf)</th>
+                  <th>Peso Molecular Estimado (kDa)</th>
+                </tr>
+              </thead>
+              <tbody id="results-table-body">
+                <tr>
+                  <td colspan="4" style="text-align: center; color: var(--text-muted); padding: 3rem; font-size: 0.85rem;">
+                    No hay bandas de muestra analizadas en este gel.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="view-footer-info">
+          <i data-lucide="info" style="color: var(--accent-cyan); width: 14px; height: 14px; flex-shrink: 0; margin-top: 2px;"></i>
+          <p>
+            Esta tabla dinámica lista todas las bandas de muestras (excluyendo el carril patrón MPM) trazadas en el gel. Sus pesos moleculares estimados se actualizan automáticamente en milisegundos tras mover la curvatura Bezier de un carril o reajustar los estándares del marcador.
+          </p>
+        </div>
+      </div>
+
+    </main>
+
+  </div>
+
+  <!-- GRID CONFIGURATION MODAL (NEW) -->
+  <div class="modal-overlay" id="grid-config-modal">
+    <div class="modal-card" style="width: 420px;">
+      <div class="modal-header">
+        <h3><i data-lucide="grid"></i> Configuración de Rejilla</h3>
+        <button class="modal-close-btn" id="grid-config-modal-close"><i data-lucide="x"></i></button>
+      </div>
+      <div class="modal-body" style="display: flex; flex-direction: column; gap: 1.25rem; padding: 1.5rem;">
+        <p style="font-size: 0.78rem; color: var(--text-secondary); line-height: 1.45;">
+          Define la estructura física de tu gel para comenzar el trazado de carriles independientes y corregir distorsiones.
+        </p>
+        
+        <div class="control-group">
+          <label for="grid-lanes-count">Número total de Carriles:</label>
+          <input type="number" class="text-input" id="grid-lanes-count" min="1" max="30" value="10" style="padding: 0.5rem; font-size: 0.85rem;">
+        </div>
+        
+        <div class="control-group">
+          <label for="modal-grid-mpm-select">Carriles que son Marcadores (MPM):</label>
+          <select class="select-input" id="modal-grid-mpm-select" style="padding: 0.5rem; font-size: 0.85rem;">
+            <option value="first" selected>Solo Carril 1 (Estándar)</option>
+            <option value="first_last">Carril 1 y Último Carril (Doble Marcador)</option>
+            <option value="custom">Definir manualmente en lista (Checkbox)</option>
+          </select>
+        </div>
+
+        <div class="control-group">
+          <label for="modal-grid-lane-width">Grosor de los Carriles (px):</label>
+          <input type="number" class="text-input" id="modal-grid-lane-width-input" min="5" max="300" value="200" style="padding: 0.5rem; font-size: 0.85rem;">
+        </div>
+
+        <div style="display: flex; align-items: flex-start; gap: 0.6rem; padding: 0.75rem; background: rgba(0,242,254,0.06); border: 1px solid rgba(0,242,254,0.2); border-radius: 8px;">
+          <input type="checkbox" id="modal-auto-detect" style="accent-color: var(--accent-cyan); margin-top: 2px; flex-shrink: 0; width: 15px; height: 15px; cursor: pointer;">
+          <div>
+            <label for="modal-auto-detect" style="font-size: 0.82rem; font-weight: 600; cursor: pointer;">Detectar Bandas Automáticamente</label>
+            <p style="font-size: 0.72rem; color: var(--text-muted); margin-top: 2px; line-height: 1.35;">Tras dibujar la rejilla, GelWarp analizará la imagen y marcará los picos de densidad en cada carril.</p>
+            <div style="display: flex; align-items: center; gap: 0.5rem; margin-top: 0.4rem;">
+              <label style="font-size: 0.72rem; color: var(--text-secondary);">Sensibilidad:</label>
+              <input type="range" id="modal-detect-sensitivity" min="1" max="100" value="50" style="flex: 1; accent-color: var(--accent-cyan);">
+              <span id="modal-detect-sensitivity-val" style="font-size: 0.72rem; color: var(--accent-cyan); min-width: 28px;">50%</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer" style="padding: 1rem 1.5rem;">
+        <button class="btn btn-secondary" id="grid-config-modal-cancel">Cancelar</button>
+        <button class="btn btn-primary" id="btn-recreate-grid" style="box-shadow: var(--glow-cyan);">
+          <i data-lucide="play"></i> Generar Rejilla
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- HELP & DOCS MODAL -->
+  <div class="modal-overlay" id="help-modal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3><i data-lucide="help-circle"></i> Manual de GelWarp</h3>
+        <button class="modal-close-btn" id="help-modal-close"><i data-lucide="x"></i></button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size: 0.85rem; line-height: 1.4; margin-bottom: 0.75rem;">
+          <strong>GelWarp</strong> es un analizador digital local para electroforesis en gel poliacrilamida (PAGE) que corrige distorsiones físicas ("smiling") por curvado de carriles (lane warping).
+        </p>
+        
+        <div style="display: flex; flex-direction: column; gap: 0.6rem;">
+          <h4 style="font-size: 0.8rem; font-weight: 700; color: var(--accent-cyan); text-transform: uppercase;">1. Cargar Imagen y Capas</h4>
+          <p style="font-size: 0.78rem; color: var(--text-secondary); line-height: 1.35; padding-left: 0.5rem;">
+            • Sube una o varias imágenes de tinciones o exposiciones diferentes del mismo gel (¡Soporta TIFF de 8/16 bits!).<br>
+            • Ajusta brillo, contraste o invierte el color por cada capa de forma independiente en el panel izquierdo.
+          </p>
+
+          <h4 style="font-size: 0.8rem; font-weight: 700; color: var(--accent-cyan); text-transform: uppercase;">2. Trazar la Rejilla</h4>
+          <p style="font-size: 0.78rem; color: var(--text-secondary); line-height: 1.35; padding-left: 0.5rem;">
+            • Haz clic en <strong>Configurar Rejilla</strong> e indica cuántos carriles tiene tu gel.<br>
+            • En la herramienta **Ajustar Rejilla** de la barra de herramientas, arrastra los nodos de control de cada carril para curvar la rejilla adaptándola a las bandas distorsionadas en forma de sonrisa del gel.<br>
+            • Usa **Auto-Alinear** para centrar los carriles automáticamente en las bandas oscuras.
+          </p>
+
+          <h4 style="font-size: 0.8rem; font-weight: 700; color: var(--accent-cyan); text-transform: uppercase;">3. Calibrar y Medir</h4>
+          <p style="font-size: 0.78rem; color: var(--text-secondary); line-height: 1.35; padding-left: 0.5rem;">
+            • Selecciona tus carriles patrones (estándares de peso molecular MPM).<br>
+            • Elige la herramienta **Añadir Banda** y haz clic sobre el gel en las bandas del marcador (de arriba a abajo en orden decreciente) para asignarles el ladder seleccionado.<br>
+            • Haz clic en tus carriles de muestra para colocar bandas desconocidas. Sus pesos moleculares interpolados se estimarán y graficarán al instante.
+          </p>
+
+          <h4 style="font-size: 0.8rem; font-weight: 700; color: var(--accent-cyan); text-transform: uppercase;">4. Fichas Superiores</h4>
+          <p style="font-size: 0.78rem; color: var(--text-secondary); line-height: 1.35; padding-left: 0.5rem;">
+            • Usa las pestañas en el header para alternar en pantalla completa entre el **Visualizador**, el **Perfil Densitométrico**, la **Curva de Calibración** y la **Tabla de Resultados** detallada.
+          </p>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" id="help-modal-ok">Entendido</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- REPORT EXPORT MODAL -->
+  <div class="modal-overlay" id="report-modal">
+    <div class="modal-card" style="width: 700px;">
+      <div class="modal-header">
+        <h3><i data-lucide="file-text"></i> Reporte del Análisis de Gel</h3>
+        <button class="modal-close-btn" id="report-modal-close"><i data-lucide="x"></i></button>
+      </div>
+      <div class="modal-body" id="report-body" style="background-color: #080c14; color: #fff; padding: 2rem; font-family: var(--font-body);">
+        <!-- Report Header -->
+        <div style="border-bottom: 2px solid var(--accent-cyan); padding-bottom: 0.75rem; margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: flex-end;">
+          <div>
+            <h2 style="font-family: var(--font-title); color: #fff; margin: 0; font-size: 1.5rem;">Reporte Técnico de GelWarp</h2>
+            <span style="font-size: 0.7rem; color: var(--text-muted);">Generado localmente - GelWarp Analyzer</span>
+          </div>
+          <span style="font-size: 0.75rem; font-weight: 600; color: var(--accent-cyan);" id="report-date">--/--/----</span>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1.2fr 1fr; gap: 1.5rem;">
+          <div>
+            <h4 style="font-size: 0.8rem; text-transform: uppercase; color: var(--accent-cyan); letter-spacing: 0.5px; margin-bottom: 0.5rem;">Resultados Calculados</h4>
+            <div class="band-table-wrapper" style="max-height: 250px; background-color: var(--bg-panel);">
+              <table class="band-table">
+                <thead>
+                  <tr>
+                    <th>Carril</th>
+                    <th>Banda</th>
+                    <th>Mob. Rf</th>
+                    <th>Peso MW (Da)</th>
+                  </tr>
+                </thead>
+                <tbody id="report-bands-table-body">
+                  <!-- Bands values dynamic -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+          
+          <div style="display: flex; flex-direction: column; gap: 1rem;">
+            <div>
+              <h4 style="font-size: 0.8rem; text-transform: uppercase; color: var(--accent-cyan); letter-spacing: 0.5px; margin-bottom: 0.5rem;">Calibración Aplicada</h4>
+              <div style="background-color: var(--bg-panel); border: 1px solid var(--border-color); border-radius: 8px; padding: 0.75rem; font-size: 0.75rem; display: flex; flex-direction: column; gap: 0.4rem;">
+                <div>Modelo: <strong id="report-fit-model" style="color: #fff;">--</strong></div>
+                <div>Coeficiente R²: <strong id="report-fit-r2" style="color: var(--accent-green);">--</strong></div>
+                <div>Carriles de Gel: <strong id="report-fit-lanes" style="color: #fff;">--</strong></div>
+              </div>
+            </div>
+            
+            <div>
+              <h4 style="font-size: 0.8rem; text-transform: uppercase; color: var(--accent-cyan); letter-spacing: 0.5px; margin-bottom: 0.5rem;">Gráfica de Calibración</h4>
+              <div style="background: #020408; border-radius: 8px; padding: 0.5rem; height: 140px; display: flex; justify-content: center; align-items: center;">
+                <svg id="report-svg-chart" viewBox="0 0 300 200" style="width: 100%; height: 100%;"></svg>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" id="report-btn-print">Imprimir / PDF</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Core App Scripts (Load sequentially as standard scripts) -->
+  <script src="presets.js"></script>
+  <script src="math.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
